@@ -404,40 +404,415 @@
         let saveTimeout = null;
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'taskflow-estimator-default';
 
+        // ==========================================
+        // EMBEDDED FIREBASE CONFIG (Connected to task-tracker-63f73)
+        // ==========================================
+        const HARDCODED_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyCpJ--BFAqubB1GEEyeJf8pfrVOwAyB_Cc",
+            authDomain: "task-tracker-63f73.firebaseapp.com",
+            projectId: "task-tracker-63f73",
+            storageBucket: "task-tracker-63f73.firebasestorage.app",
+            messagingSenderId: "1034890672391",
+            appId: "1:1034890672391:web:241f12e9181ccfbcf5ada2"
+        };
+
         function getSampleTasks() {
             return [
                 {
                     id: 'task_sample_1',
                     title: 'Architecture & Technical Discovery',
+                    notes: 'Signed off with stakeholders on Monday.',
                     estDays: 4,
                     status: STATUS.DONE,
                     expanded: true,
                     subtasks: [
-                        { id: 'sub_1_1', title: 'Database schema & API contract', estDays: 2, status: STATUS.DONE },
-                        { id: 'sub_1_2', title: 'Security & auth flow review', estDays: 2, status: STATUS.DONE }
+                        { id: 'sub_1_1', title: 'Database schema & API contract', notes: 'ERD finalized and shared', estDays: 2, status: STATUS.DONE },
+                        { id: 'sub_1_2', title: 'Security & auth flow review', notes: 'OAuth scopes verified', estDays: 2, status: STATUS.DONE }
                     ]
                 },
                 {
                     id: 'task_sample_2',
                     title: 'Core Feature Implementation',
+                    notes: 'Backend complete; UI integration underway.',
                     estDays: 8,
                     status: STATUS.WIP,
                     expanded: true,
                     subtasks: [
-                        { id: 'sub_2_1', title: 'Backend REST endpoints', estDays: 3.5, status: STATUS.DONE },
-                        { id: 'sub_2_2', title: 'Interactive frontend dashboard', estDays: 3, status: STATUS.WIP },
-                        { id: 'sub_2_3', title: 'CSV & JSON export pipeline', estDays: 1.5, status: STATUS.YET_TO_START }
+                        { id: 'sub_2_1', title: 'Backend REST endpoints', notes: 'Deployed to staging', estDays: 3.5, status: STATUS.DONE },
+                        { id: 'sub_2_2', title: 'Interactive frontend dashboard', notes: 'Working on responsive charts', estDays: 3, status: STATUS.WIP },
+                        { id: 'sub_2_3', title: 'CSV & JSON export pipeline', notes: '', estDays: 1.5, status: STATUS.YET_TO_START }
                     ]
                 },
                 {
                     id: 'task_sample_3',
                     title: 'QA Testing & Production Rollout',
+                    notes: 'Waiting on staging sign-off',
                     estDays: 3,
                     status: STATUS.YET_TO_START,
                     expanded: false,
                     subtasks: []
                 }
             ];
+        }
+
+        // ==========================================
+        // 2. ESTIMATION & ROLLUP CALCULATIONS
+        // ==========================================
+        function getTaskMetrics(task) {
+            const hasSubtasks = Array.isArray(task.subtasks) && task.subtasks.length > 0;
+            if (!hasSubtasks) {
+                const days = parseFloat(task.estDays) || 0;
+                return {
+                    hasSubtasks: false,
+                    totalDays: days,
+                    doneDays: task.status === STATUS.DONE ? days : 0,
+                    wipDays: task.status === STATUS.WIP ? days : 0,
+                    todoDays: task.status === STATUS.YET_TO_START ? days : 0,
+                    derivedStatus: task.status || STATUS.YET_TO_START
+                };
+            }
+
+            let totalDays = 0;
+            let doneDays = 0;
+            let wipDays = 0;
+            let todoDays = 0;
+            let allDone = true;
+            let anyStarted = false;
+
+            task.subtasks.forEach(sub => {
+                const d = parseFloat(sub.estDays) || 0;
+                totalDays += d;
+                if (sub.status === STATUS.DONE) {
+                    doneDays += d;
+                    anyStarted = true;
+                } else if (sub.status === STATUS.WIP) {
+                    wipDays += d;
+                    allDone = false;
+                    anyStarted = true;
+                } else {
+                    todoDays += d;
+                    allDone = false;
+                }
+            });
+
+            let derivedStatus = STATUS.YET_TO_START;
+            if (allDone && task.subtasks.length > 0) {
+                derivedStatus = STATUS.DONE;
+            } else if (anyStarted) {
+                derivedStatus = STATUS.WIP;
+            }
+
+            return {
+                hasSubtasks: true,
+                totalDays: roundDays(totalDays),
+                doneDays: roundDays(doneDays),
+                wipDays: roundDays(wipDays),
+                todoDays: roundDays(todoDays),
+                derivedStatus
+            };
+        }
+
+        function roundDays(num) {
+            return Math.round((num + Number.EPSILON) * 100) / 100;
+        }
+
+        function calculateProjectSummary() {
+            let totalDays = 0;
+            let doneDays = 0;
+            let wipDays = 0;
+            let todoDays = 0;
+
+            state.tasks.forEach(task => {
+                const m = getTaskMetrics(task);
+                totalDays += m.totalDays;
+                doneDays += m.doneDays;
+                wipDays += m.wipDays;
+                todoDays += m.todoDays;
+            });
+
+            totalDays = roundDays(totalDays);
+            doneDays = roundDays(doneDays);
+            wipDays = roundDays(wipDays);
+            todoDays = roundDays(todoDays);
+
+            const donePct = totalDays > 0 ? Math.round((doneDays / totalDays) * 100) : 0;
+            const wipPct = totalDays > 0 ? Math.round((wipDays / totalDays) * 100) : 0;
+            const todoPct = totalDays > 0 ? Math.max(0, 100 - donePct - wipPct) : 0;
+
+            return {
+                taskCount: state.tasks.length,
+                totalDays,
+                doneDays,
+                wipDays,
+                todoDays,
+                donePct,
+                wipPct,
+                todoPct
+            };
+        }
+
+        // ==========================================
+        // 3. TASK & SUBTASK CRUD OPERATIONS
+        // ==========================================
+        function addTask(title, estDays) {
+            state.tasks.push({
+                id: 'task_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                title: title.trim(),
+                notes: '',
+                estDays: Math.max(0, parseFloat(estDays) || 0),
+                status: STATUS.YET_TO_START,
+                expanded: true,
+                subtasks: []
+            });
+            render();
+            triggerSave();
+        }
+
+        function updateTaskField(taskId, field, value) {
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task) return;
+            if (field === 'estDays') {
+                task.estDays = Math.max(0, parseFloat(value) || 0);
+            } else if (field === 'title') {
+                task.title = value.trim() || task.title;
+            } else if (field === 'notes') {
+                task.notes = value;
+            } else if (field === 'status') {
+                task.status = value;
+            }
+            render();
+            triggerSave();
+        }
+
+        function deleteTask(taskId) {
+            state.tasks = state.tasks.filter(t => t.id !== taskId);
+            render();
+            triggerSave();
+            showToast('Task deleted');
+        }
+
+        function toggleExpand(taskId) {
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task) return;
+            task.expanded = !task.expanded;
+            render();
+            triggerSave();
+        }
+
+        function addSubtask(taskId, title, estDays) {
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task) return;
+            if (!Array.isArray(task.subtasks)) task.subtasks = [];
+            task.subtasks.push({
+                id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                title: title.trim(),
+                notes: '',
+                estDays: Math.max(0, parseFloat(estDays) || 0),
+                status: STATUS.YET_TO_START
+            });
+            task.expanded = true;
+            render();
+            triggerSave();
+        }
+
+        function updateSubtaskField(taskId, subId, field, value) {
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task || !Array.isArray(task.subtasks)) return;
+            const sub = task.subtasks.find(s => s.id === subId);
+            if (!sub) return;
+
+            if (field === 'estDays') {
+                sub.estDays = Math.max(0, parseFloat(value) || 0);
+            } else if (field === 'title') {
+                sub.title = value.trim() || sub.title;
+            } else if (field === 'notes') {
+                sub.notes = value;
+            } else if (field === 'status') {
+                sub.status = value;
+            }
+            render();
+            triggerSave();
+        }
+
+        function deleteSubtask(taskId, subId) {
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task || !Array.isArray(task.subtasks)) return;
+            task.subtasks = task.subtasks.filter(s => s.id !== subId);
+            render();
+            triggerSave();
+        }
+
+        // ==========================================
+        // 4. UI RENDERING
+        // ==========================================
+        function render() {
+            const summary = calculateProjectSummary();
+
+            document.getElementById('statTotalDays').textContent = summary.totalDays;
+            document.getElementById('statTaskCount').textContent = `${summary.taskCount} parent task${summary.taskCount === 1 ? '' : 's'} across project`;
+            document.getElementById('statDoneDays').textContent = summary.doneDays;
+            document.getElementById('statDonePct').textContent = `${summary.donePct}% of total effort`;
+            document.getElementById('statWipDays').textContent = summary.wipDays;
+            document.getElementById('statWipPct').textContent = `${summary.wipPct}% currently active`;
+            document.getElementById('statTodoDays').textContent = summary.todoDays;
+            document.getElementById('statTodoPct').textContent = `${summary.todoPct}% remaining backlog`;
+
+            document.getElementById('overallProgressText').textContent = `${summary.donePct}%`;
+            document.getElementById('barDone').style.width = `${summary.donePct}%`;
+            document.getElementById('barWip').style.width = `${summary.wipPct}%`;
+
+            const container = document.getElementById('taskListContainer');
+            const filteredTasks = state.tasks.filter(task => {
+                if (state.filter === 'ALL') return true;
+                const metrics = getTaskMetrics(task);
+                return metrics.derivedStatus === state.filter;
+            });
+
+            if (filteredTasks.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white dark:bg-slate-900/60 border border-dashed border-slate-300 dark:border-slate-800 rounded-2xl p-10 text-center space-y-2">
+                        <p class="text-sm font-medium text-slate-600 dark:text-slate-300">No tasks match the current view</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Add a new task above or switch the status filter.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = filteredTasks.map(task => {
+                const metrics = getTaskMetrics(task);
+                const meta = STATUS_META[metrics.derivedStatus] || STATUS_META[STATUS.YET_TO_START];
+                const subtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
+
+                const subtasksHtml = task.expanded ? `
+                    <div class="border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/40 px-4 sm:px-6 py-4 space-y-3 rounded-b-2xl">
+                        ${subtasks.length > 0 ? `
+                            <div class="space-y-2.5">
+                                ${subtasks.map(sub => {
+                                    const subMeta = STATUS_META[sub.status] || STATUS_META[STATUS.YET_TO_START];
+                                    return `
+                                        <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 space-y-2">
+                                            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+                                                <span class="w-2 h-2 rounded-full ${subMeta.dotClass} shrink-0"></span>
+                                                <input type="text" value="${escapeHtml(sub.title)}"
+                                                    onchange="window.appActions.updateSubtaskField('${task.id}', '${sub.id}', 'title', this.value)"
+                                                    class="flex-1 min-w-[160px] text-sm font-medium bg-transparent border-b border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:outline-none" />
+
+                                                <select onchange="window.appActions.updateSubtaskField('${task.id}', '${sub.id}', 'status', this.value)"
+                                                    class="text-xs font-medium px-2.5 py-1.5 rounded-lg border ${subMeta.badgeClass} focus:outline-none cursor-pointer">
+                                                    <option value="${STATUS.YET_TO_START}" ${sub.status === STATUS.YET_TO_START ? 'selected' : ''}>Yet to Start</option>
+                                                    <option value="${STATUS.WIP}" ${sub.status === STATUS.WIP ? 'selected' : ''}>WIP</option>
+                                                    <option value="${STATUS.DONE}" ${sub.status === STATUS.DONE ? 'selected' : ''}>Done</option>
+                                                </select>
+
+                                                <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg">
+                                                    <input type="number" step="0.25" min="0" value="${sub.estDays}"
+                                                        onchange="window.appActions.updateSubtaskField('${task.id}', '${sub.id}', 'estDays', this.value)"
+                                                        class="w-12 text-right text-xs font-mono font-semibold bg-transparent focus:outline-none" />
+                                                    <span class="text-[11px] text-slate-500 dark:text-slate-400">d</span>
+                                                </div>
+
+                                                <button type="button" onclick="window.appActions.deleteSubtask('${task.id}', '${sub.id}')"
+                                                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors" title="Delete subtask">
+                                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                            </div>
+
+                                            <!-- Subtask Comment / Update Field -->
+                                            <div class="flex items-center gap-2 pl-4">
+                                                <i data-lucide="message-square" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                                                <input type="text" value="${escapeHtml(sub.notes || '')}"
+                                                    placeholder="Add status comment or update note..."
+                                                    onchange="window.appActions.updateSubtaskField('${task.id}', '${sub.id}', 'notes', this.value)"
+                                                    class="w-full text-xs text-slate-600 dark:text-slate-400 placeholder:text-slate-400/70 bg-transparent border-b border-transparent hover:border-slate-200 dark:hover:border-slate-800 focus:border-indigo-500 focus:outline-none py-0.5" />
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        ` : ''}
+
+                        <!-- Add Subtask Inline Form -->
+                        <form onsubmit="window.appActions.handleAddSubtask(event, '${task.id}')" class="flex flex-wrap sm:flex-nowrap items-center gap-2 pt-1">
+                            <input name="subTitle" type="text" required placeholder="Add a subtask..."
+                                class="flex-1 min-w-[180px] px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:border-indigo-500 focus:outline-none" />
+                            <div class="flex items-center gap-2">
+                                <input name="subDays" type="number" step="0.25" min="0" value="0.5" required
+                                    class="w-20 px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:border-indigo-500 focus:outline-none" />
+                                <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 text-white transition-colors">
+                                    + Subtask
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                ` : '';
+
+                return `
+                    <article class="task-card bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800/80 rounded-2xl shadow-sm">
+                        <div class="p-4 sm:p-5 space-y-2.5">
+                            <div class="flex flex-wrap sm:flex-nowrap items-center gap-3">
+                                <button type="button" onclick="window.appActions.toggleExpand('${task.id}')"
+                                    class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                                    title="${task.expanded ? 'Collapse subtasks' : 'Expand subtasks'}">
+                                    <i data-lucide="${task.expanded ? 'chevron-down' : 'chevron-right'}" class="w-4 h-4"></i>
+                                </button>
+
+                                <div class="flex-1 min-w-[200px]">
+                                    <input type="text" value="${escapeHtml(task.title)}"
+                                        onchange="window.appActions.updateTaskField('${task.id}', 'title', this.value)"
+                                        class="w-full font-semibold text-sm sm:text-base bg-transparent border-b border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:outline-none" />
+                                    <div class="flex items-center gap-2 mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                        <span>${subtasks.length} subtask${subtasks.length === 1 ? '' : 's'}</span>
+                                        ${metrics.hasSubtasks ? `<span class="text-indigo-500 font-medium">• Auto-summed from subtasks</span>` : ''}
+                                    </div>
+                                </div>
+
+                                ${metrics.hasSubtasks ? `
+                                    <span class="text-xs font-medium px-2.5 py-1.5 rounded-lg border ${meta.badgeClass}">
+                                        ${meta.label}
+                                    </span>
+                                ` : `
+                                    <select onchange="window.appActions.updateTaskField('${task.id}', 'status', this.value)"
+                                        class="text-xs font-medium px-2.5 py-1.5 rounded-lg border ${meta.badgeClass} focus:outline-none cursor-pointer">
+                                        <option value="${STATUS.YET_TO_START}" ${task.status === STATUS.YET_TO_START ? 'selected' : ''}>Yet to Start</option>
+                                        <option value="${STATUS.WIP}" ${task.status === STATUS.WIP ? 'selected' : ''}>WIP</option>
+                                        <option value="${STATUS.DONE}" ${task.status === STATUS.DONE ? 'selected' : ''}>Done</option>
+                                    </select>
+                                `}
+
+                                <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800/90 px-3 py-1.5 rounded-xl">
+                                    ${metrics.hasSubtasks ? `
+                                        <span class="text-sm font-mono font-bold text-indigo-600 dark:text-indigo-400" title="Auto-calculated from subtasks">${metrics.totalDays}</span>
+                                    ` : `
+                                        <input type="number" step="0.25" min="0" value="${task.estDays}"
+                                            onchange="window.appActions.updateTaskField('${task.id}', 'estDays', this.value)"
+                                            class="w-14 text-right text-sm font-mono font-bold bg-transparent focus:outline-none" />
+                                    `}
+                                    <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">days</span>
+                                </div>
+
+                                <button type="button" onclick="window.appActions.confirmDeleteTask('${task.id}')"
+                                    class="p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors" title="Delete task">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+
+                            <!-- Parent Task Comment / Update Field -->
+                            <div class="flex items-center gap-2 pl-9">
+                                <i data-lucide="message-square" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                                <input type="text" value="${escapeHtml(task.notes || '')}"
+                                    placeholder="Write task update, blocker, or comment..."
+                                    onchange="window.appActions.updateTaskField('${task.id}', 'notes', this.value)"
+                                    class="w-full text-xs text-slate-600 dark:text-slate-400 placeholder:text-slate-400/70 bg-slate-50/80 dark:bg-slate-950/60 px-2.5 py-1.5 rounded-lg border border-transparent hover:border-slate-200 dark:hover:border-slate-800 focus:border-indigo-500 focus:outline-none transition-colors" />
+                            </div>
+                        </div>
+
+                        ${subtasksHtml}
+                    </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
         }
 
         // ==========================================
@@ -498,7 +873,12 @@
         }
 
         function getEffectiveFirebaseConfig() {
-            // 1. Check user-saved custom Firebase config (for GitHub Pages / self-hosting)
+            // 1. Check if hardcoded directly inside the HTML file
+            if (HARDCODED_FIREBASE_CONFIG && HARDCODED_FIREBASE_CONFIG.apiKey && HARDCODED_FIREBASE_CONFIG.projectId) {
+                return { config: HARDCODED_FIREBASE_CONFIG, isCustom: true };
+            }
+
+            // 2. Check user-saved custom Firebase config in browser storage
             try {
                 const savedCustom = localStorage.getItem(CUSTOM_FB_CONFIG_KEY);
                 if (savedCustom) {
@@ -508,7 +888,7 @@
                 console.warn('Failed reading custom firebase config:', e);
             }
 
-            // 2. Fallback to environment-provided config
+            // 3. Fallback to environment-provided config
             if (typeof __firebase_config !== 'undefined' && __firebase_config) {
                 return { config: JSON.parse(__firebase_config), isCustom: false };
             }
@@ -539,8 +919,8 @@
                 if (signOutBtn) signOutBtn.classList.add('hidden');
                 if (badge) badge.textContent = `Cloud ID: ${user.uid}`;
             } else {
-                if (btnText) btnText.textContent = 'Cloud Sync';
-                if (statusTitle) statusTitle.textContent = isCustomConfig ? 'Ready for Google Sign-In' : 'Not signed in with Google';
+                if (btnText) btnText.textContent = isCustomConfig ? 'Sign In' : 'Cloud Sync';
+                if (statusTitle) statusTitle.textContent = isCustomConfig ? 'Connected to task-tracker-63f73' : 'Not signed in with Google';
                 if (statusSub) statusSub.textContent = isCustomConfig ? 'Click "Sign in with Google" to sync your tasks' : 'Paste your Firebase config below to enable Google Sign-In';
                 if (signInBtn) signInBtn.classList.remove('hidden');
                 if (signOutBtn) signOutBtn.classList.add('hidden');
@@ -591,7 +971,7 @@
                     if (user) {
                         setupFirestoreListener(user.uid);
                     } else if (isCustom) {
-                        updateSyncStatus('Click "Cloud Sync" → Sign in with Google', 'amber');
+                        updateSyncStatus('Firebase Ready — Click "Sign In" (top right)', 'amber');
                     }
                 });
 
@@ -735,7 +1115,7 @@
                 ['Project Title', state.projectTitle],
                 ['Exported Date', new Date().toLocaleDateString()],
                 [],
-                ['Type', 'Task / Subtask Name', 'Status', 'Est. Days', 'Done Days', 'WIP Days', 'Yet to Start Days']
+                ['Type', 'Task / Subtask Name', 'Status', 'Est. Days', 'Done Days', 'WIP Days', 'Yet to Start Days', 'Comments / Updates']
             ];
 
             state.tasks.forEach(task => {
@@ -748,7 +1128,8 @@
                     metrics.totalDays,
                     metrics.doneDays,
                     metrics.wipDays,
-                    metrics.todoDays
+                    metrics.todoDays,
+                    task.notes || ''
                 ]);
 
                 if (Array.isArray(task.subtasks)) {
@@ -762,7 +1143,8 @@
                             subDays,
                             sub.status === STATUS.DONE ? subDays : 0,
                             sub.status === STATUS.WIP ? subDays : 0,
-                            sub.status === STATUS.YET_TO_START ? subDays : 0
+                            sub.status === STATUS.YET_TO_START ? subDays : 0,
+                            sub.notes || ''
                         ]);
                     });
                 }
@@ -776,7 +1158,8 @@
                 summary.totalDays,
                 summary.doneDays,
                 summary.wipDays,
-                summary.todoDays
+                summary.todoDays,
+                ''
             ]);
 
             // Convert rows to properly escaped CSV string with UTF-8 BOM for Excel
@@ -900,6 +1283,7 @@
                 const col1 = (row[1] || '').trim();
                 const col2 = (row[2] || '').trim();
                 const col3 = parseFloat(row[3]);
+                const col7 = (row[7] || '').trim();
 
                 if (!col0 && !col1) continue;
 
@@ -926,6 +1310,7 @@
                     currentParent = {
                         id: 'task_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
                         title: col1 || 'Untitled Task',
+                        notes: col7,
                         estDays: estDays,
                         status: status,
                         expanded: true,
@@ -938,6 +1323,7 @@
                         currentParent = {
                             id: 'task_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
                             title: 'Imported Tasks',
+                            notes: '',
                             estDays: 0,
                             status: STATUS.YET_TO_START,
                             expanded: true,
@@ -948,6 +1334,7 @@
                     currentParent.subtasks.push({
                         id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
                         title: col1 || 'Untitled Subtask',
+                        notes: col7,
                         estDays: estDays,
                         status: status
                     });
