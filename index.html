@@ -113,9 +113,12 @@
                 <input id="importFileInput" type="file" accept=".json,.csv,text/csv" class="hidden" />
 
                 <!-- Cloud Sync & Google Sign-In Button -->
-                <button id="cloudAuthBtn" class="flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/10 dark:hover:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 transition-all" title="Configure Cloud Sync & Google Sign-In">
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Export Excel (CSV) -->
+                <!-- Cloud Sync & Google Sign-In Button -->
+                <button id="cloudAuthBtn" class="flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/10 dark:hover:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 transition-all" title="Google Sign-In & Cloud Sync">
                     <i data-lucide="cloud" class="w-4 h-4 text-indigo-500"></i>
-                    <span id="cloudAuthBtnText" class="hidden sm:inline">Cloud Sync</span>
+                    <span id="cloudAuthBtnText" class="hidden sm:inline">Sign In</span>
                 </button>
 
                 <!-- Theme Toggle -->
@@ -290,15 +293,15 @@
 
     <!-- Cloud Sync & Google Sign-In Modal -->
     <div id="cloudSettingsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-3">
                     <div class="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-500">
                         <i data-lucide="cloud" class="w-5 h-5"></i>
                     </div>
                     <div>
-                        <h3 class="text-lg font-semibold">Google Sign-In & Cloud Sync</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Sync your tasks across GitHub Pages, phone & laptop</p>
+                        <h3 class="text-lg font-semibold">Google Account Sync</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Project: <span class="font-mono">task-tracker-63f73</span></p>
                     </div>
                 </div>
                 <button id="closeCloudModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
@@ -307,45 +310,25 @@
             </div>
 
             <!-- Signed-in Account Status Box -->
-            <div id="accountStatusBox" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+            <div id="accountStatusBox" class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
                 <div class="min-w-0">
-                    <p id="accountStatusTitle" class="text-sm font-medium truncate">Not signed in with Google</p>
-                    <p id="accountStatusSub" class="text-xs text-slate-500 dark:text-slate-400 truncate">Connect Firebase below to enable Google Sign-In</p>
+                    <p id="accountStatusTitle" class="text-sm font-semibold truncate">Connecting to Firebase...</p>
+                    <p id="accountStatusSub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Sign in with Google to sync across devices</p>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    <button id="googleSignInBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 shadow-sm flex items-center gap-2 transition-all">
-                        <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                <div class="flex items-center gap-2 pt-1">
+                    <button id="googleSignInBtn" type="button" class="w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2 transition-all cursor-pointer">
+                        <i data-lucide="log-in" class="w-4 h-4"></i>
                         <span>Sign in with Google</span>
                     </button>
-                    <button id="googleSignOutBtn" type="button" class="hidden px-3 py-2 rounded-xl text-xs font-medium bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 transition-all">
-                        Sign Out
+                    <button id="googleSignOutBtn" type="button" class="hidden w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 transition-all cursor-pointer">
+                        Sign Out of Google
                     </button>
                 </div>
             </div>
 
-            <!-- Firebase Config Paste Input -->
-            <div class="space-y-2">
-                <div class="flex items-center justify-between">
-                    <label for="firebaseConfigInput" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Firebase Web Config (JSON or JS snippet)</label>
-                    <button id="clearFirebaseConfigBtn" type="button" class="text-xs text-rose-500 hover:underline">Reset Config</button>
-                </div>
-                <textarea id="firebaseConfigInput" rows="5" placeholder='Paste your firebaseConfig from Firebase Console here, e.g.:
-{
-  "apiKey": "AIzaSy...",
-  "authDomain": "your-app.firebaseapp.com",
-  "projectId": "your-app",
-  "appId": "1:123456:web:abcdef"
-}' class="w-full p-3 text-xs font-mono rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-indigo-500 focus:outline-none"></textarea>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    In Firebase Console: enable <strong>Authentication → Google</strong>, add your <code>username.github.io</code> domain under <strong>Authorized domains</strong>, and create a <strong>Firestore Database</strong>.
-                </p>
-            </div>
-
-            <div class="flex items-center justify-end gap-2.5 pt-1">
-                <button id="saveFirebaseConfigBtn" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/20 transition-colors">
-                    Save & Connect Firebase
-                </button>
-            </div>
+            <p id="authErrorHint" class="text-xs text-amber-600 dark:text-amber-400 leading-relaxed">
+                If Google Sign-In shows a domain error, add <strong>ankur-1503.github.io</strong> in Firebase Console → Authentication → Settings → Authorized domains.
+            </p>
         </div>
     </div>
 
@@ -359,8 +342,8 @@
 
     <!-- Application Logic & Firebase Persistence -->
     <script type="module">
-        import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // ==========================================
@@ -405,7 +388,7 @@
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'taskflow-estimator-default';
 
         // ==========================================
-        // EMBEDDED FIREBASE CONFIG (Connected to task-tracker-63f73)
+        // EMBEDDED FIREBASE CONFIG (Direct Launch for task-tracker-63f73)
         // ==========================================
         const HARDCODED_FIREBASE_CONFIG = {
             apiKey: "AIzaSyCpJ--BFAqubB1GEEyeJf8pfrVOwAyB_Cc",
@@ -819,8 +802,6 @@
         // 5. PERSISTENCE (LOCALSTORAGE + FIREBASE + GOOGLE SIGN-IN)
         // ==========================================
         const LOCAL_STORAGE_KEY = 'taskflow_estimator_data_v1';
-        const CUSTOM_FB_CONFIG_KEY = 'taskflow_custom_firebase_config_v1';
-        let activeFirebaseApp = null;
 
         function saveToLocalStorage() {
             try {
@@ -851,51 +832,7 @@
             return false;
         }
 
-        function parseFirebaseConfigInput(rawInput) {
-            if (!rawInput || !rawInput.trim()) return null;
-            let cleaned = rawInput.trim();
-            // Extract the {...} object if user pasted full "const firebaseConfig = { ... };" snippet
-            const firstBrace = cleaned.indexOf('{');
-            const lastBrace = cleaned.lastIndexOf('}');
-            if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-                cleaned = cleaned.slice(firstBrace, lastBrace + 1);
-            }
-            // Quote unquoted JS object keys safely so JSON.parse works
-            const jsonLike = cleaned
-                .replace(/\/\/.*$/gm, '')
-                .replace(/(['"])?([a-zA-Z0-9_]+)(['"])?\s*:/g, '"$2":')
-                .replace(/,\s*}/g, '}');
-            const configObj = JSON.parse(jsonLike);
-            if (!configObj.apiKey || !configObj.projectId) {
-                throw new Error('Config must include apiKey and projectId');
-            }
-            return configObj;
-        }
-
-        function getEffectiveFirebaseConfig() {
-            // 1. Check if hardcoded directly inside the HTML file
-            if (HARDCODED_FIREBASE_CONFIG && HARDCODED_FIREBASE_CONFIG.apiKey && HARDCODED_FIREBASE_CONFIG.projectId) {
-                return { config: HARDCODED_FIREBASE_CONFIG, isCustom: true };
-            }
-
-            // 2. Check user-saved custom Firebase config in browser storage
-            try {
-                const savedCustom = localStorage.getItem(CUSTOM_FB_CONFIG_KEY);
-                if (savedCustom) {
-                    return { config: JSON.parse(savedCustom), isCustom: true };
-                }
-            } catch (e) {
-                console.warn('Failed reading custom firebase config:', e);
-            }
-
-            // 3. Fallback to environment-provided config
-            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-                return { config: JSON.parse(__firebase_config), isCustom: false };
-            }
-            return { config: null, isCustom: false };
-        }
-
-        function updateAuthUI(user, isCustomConfig) {
+        function updateAuthUI(user) {
             const btnText = document.getElementById('cloudAuthBtnText');
             const statusTitle = document.getElementById('accountStatusTitle');
             const statusSub = document.getElementById('accountStatusSub');
@@ -911,17 +848,10 @@
                 if (signInBtn) signInBtn.classList.add('hidden');
                 if (signOutBtn) signOutBtn.classList.remove('hidden');
                 if (badge) badge.textContent = `Google Sync: ${user.email || user.uid}`;
-            } else if (user && user.isAnonymous) {
-                if (btnText) btnText.textContent = isCustomConfig ? 'Sign In' : 'Cloud Sync';
-                if (statusTitle) statusTitle.textContent = 'Connected (Guest Session)';
-                if (statusSub) statusSub.textContent = 'Sign in with Google to sync across all devices';
-                if (signInBtn) signInBtn.classList.remove('hidden');
-                if (signOutBtn) signOutBtn.classList.add('hidden');
-                if (badge) badge.textContent = `Cloud ID: ${user.uid}`;
             } else {
-                if (btnText) btnText.textContent = isCustomConfig ? 'Sign In' : 'Cloud Sync';
-                if (statusTitle) statusTitle.textContent = isCustomConfig ? 'Connected to task-tracker-63f73' : 'Not signed in with Google';
-                if (statusSub) statusSub.textContent = isCustomConfig ? 'Click "Sign in with Google" to sync your tasks' : 'Paste your Firebase config below to enable Google Sign-In';
+                if (btnText) btnText.textContent = 'Sign In';
+                if (statusTitle) statusTitle.textContent = 'Ready — Not signed in with Google';
+                if (statusSub) statusSub.textContent = 'Click "Sign in with Google" to sync your tasks';
                 if (signInBtn) signInBtn.classList.remove('hidden');
                 if (signOutBtn) signOutBtn.classList.add('hidden');
                 if (badge) badge.textContent = '';
@@ -932,85 +862,81 @@
             const hasLocalData = loadFromLocalStorage();
             if (hasLocalData) {
                 render();
-            }
-
-            const { config: firebaseConfig, isCustom } = getEffectiveFirebaseConfig();
-            const configTextarea = document.getElementById('firebaseConfigInput');
-            if (configTextarea && isCustom && firebaseConfig) {
-                configTextarea.value = JSON.stringify(firebaseConfig, null, 2);
-            }
-
-            if (!firebaseConfig) {
-                updateSyncStatus('Saved in Browser (Configure Cloud Sync for multi-device)', 'emerald');
-                updateAuthUI(null, false);
-                if (!hasLocalData) {
-                    state.tasks = getSampleTasks();
-                    saveToLocalStorage();
-                    render();
-                }
-                return;
+            } else {
+                state.tasks = getSampleTasks();
+                saveToLocalStorage();
+                render();
             }
 
             try {
-                if (unsubscribeSnapshot) {
-                    unsubscribeSnapshot();
-                    unsubscribeSnapshot = null;
-                }
-                if (activeFirebaseApp) {
-                    await deleteApp(activeFirebaseApp);
-                    activeFirebaseApp = null;
-                }
+                const app = initializeApp(HARDCODED_FIREBASE_CONFIG);
+                auth = getAuth(app);
+                db = getFirestore(app);
 
-                activeFirebaseApp = initializeApp(firebaseConfig, 'taskflow-' + Date.now());
-                auth = getAuth(activeFirebaseApp);
-                db = getFirestore(activeFirebaseApp);
+                // Complete redirect sign-in flow if returning from Google
+                try {
+                    const redirectRes = await getRedirectResult(auth);
+                    if (redirectRes && redirectRes.user) {
+                        currentUser = redirectRes.user;
+                        showToast(`Signed in as ${currentUser.displayName || currentUser.email}`);
+                    }
+                } catch (redirErr) {
+                    console.warn('Redirect result check:', redirErr);
+                }
 
                 onAuthStateChanged(auth, (user) => {
                     currentUser = user;
-                    updateAuthUI(user, isCustom);
-                    if (user) {
+                    updateAuthUI(user);
+                    if (user && !user.isAnonymous) {
                         setupFirestoreListener(user.uid);
-                    } else if (isCustom) {
-                        updateSyncStatus('Firebase Ready — Click "Sign In" (top right)', 'amber');
+                    } else {
+                        updateSyncStatus('Connected to task-tracker-63f73 (Click "Sign In" to sync)', 'amber');
                     }
                 });
 
-                // Only auto-sign-in with custom token or anonymous when NOT using user's custom Google-auth config
-                if (!isCustom) {
-                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                        await signInWithCustomToken(auth, __initial_auth_token);
-                    } else {
-                        await signInAnonymously(auth);
-                    }
-                } else {
-                    updateAuthUI(auth.currentUser, true);
-                }
-
+                updateSyncStatus('Connected to task-tracker-63f73', 'emerald');
             } catch (error) {
                 console.error('Firebase initialization error:', error);
-                updateSyncStatus('Saved in Browser (Check Firebase Config)', 'amber');
-                if (!hasLocalData && state.tasks.length === 0) {
-                    state.tasks = getSampleTasks();
-                    saveToLocalStorage();
-                    render();
-                }
+                updateSyncStatus('Saved in Browser (Offline / Config Check)', 'amber');
             }
         }
 
         async function handleGoogleSignIn() {
             if (!auth) {
-                showToast('Please paste and save your Firebase config first', 'error');
+                showToast('Firebase auth not initialized yet', 'error');
                 return;
             }
+            const provider = new GoogleAuthProvider();
+            provider.setCustomParameters({ prompt: 'select_account' });
+
             try {
-                const provider = new GoogleAuthProvider();
                 const result = await signInWithPopup(auth, provider);
                 currentUser = result.user;
-                updateAuthUI(currentUser, true);
+                updateAuthUI(currentUser);
+                document.getElementById('cloudSettingsModal').classList.add('hidden');
+                document.getElementById('cloudSettingsModal').classList.remove('flex');
                 showToast(`Signed in as ${currentUser.displayName || currentUser.email}`);
             } catch (error) {
-                console.error('Google Sign-In failed:', error);
-                showToast(error.message || 'Google Sign-In failed. Check Authorized Domains in Firebase.', 'error');
+                console.warn('Popup sign-in error, trying redirect if blocked:', error);
+                if (
+                    error.code === 'auth/popup-blocked' ||
+                    error.code === 'auth/popup-closed-by-user' ||
+                    error.code === 'auth/cancelled-popup-request'
+                ) {
+                    try {
+                        await signInWithRedirect(auth, provider);
+                        return;
+                    } catch (redirectError) {
+                        console.error('Redirect sign-in failed:', redirectError);
+                        showToast(redirectError.message || 'Google Sign-In failed', 'error');
+                    }
+                } else {
+                    const hintEl = document.getElementById('authErrorHint');
+                    if (hintEl) {
+                        hintEl.textContent = `Sign-In Error (${error.code || 'auth'}): ${error.message}`;
+                    }
+                    showToast(error.message || 'Google Sign-In failed', 'error');
+                }
             }
         }
 
@@ -1023,7 +949,7 @@
                 }
                 await signOut(auth);
                 currentUser = null;
-                updateAuthUI(null, true);
+                updateAuthUI(null);
                 updateSyncStatus('Signed out (Saved in Browser)', 'emerald');
                 showToast('Signed out of Google');
             } catch (error) {
@@ -1543,29 +1469,6 @@
         });
         document.getElementById('googleSignInBtn').addEventListener('click', handleGoogleSignIn);
         document.getElementById('googleSignOutBtn').addEventListener('click', handleGoogleSignOut);
-
-        document.getElementById('saveFirebaseConfigBtn').addEventListener('click', async () => {
-            const raw = document.getElementById('firebaseConfigInput').value;
-            try {
-                const parsedConfig = parseFirebaseConfigInput(raw);
-                if (!parsedConfig) {
-                    showToast('Please paste a valid Firebase config first', 'error');
-                    return;
-                }
-                localStorage.setItem(CUSTOM_FB_CONFIG_KEY, JSON.stringify(parsedConfig));
-                await initFirebase();
-                showToast('Firebase connected! Click "Sign in with Google"');
-            } catch (err) {
-                showToast('Invalid Firebase config format', 'error');
-            }
-        });
-
-        document.getElementById('clearFirebaseConfigBtn').addEventListener('click', async () => {
-            localStorage.removeItem(CUSTOM_FB_CONFIG_KEY);
-            document.getElementById('firebaseConfigInput').value = '';
-            await initFirebase();
-            showToast('Custom Firebase config cleared');
-        });
 
         // Boot application
         window.addEventListener('DOMContentLoaded', () => {
