@@ -235,7 +235,7 @@
 
                 <div class="flex items-center gap-3">
                     <div class="relative w-32 shrink-0">
-                        <input id="newTaskDays" type="number" step="0.25" min="0" value="1" required
+                        <input id="newTaskDays" type="number" step="0.25" min="0" value="0" required
                             class="w-full pl-3.5 pr-12 py-2.5 text-sm font-mono rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none transition-all" />
                         <span class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-xs text-slate-400 font-medium">days</span>
                     </div>
@@ -407,10 +407,14 @@
                     notes: 'Signed off with stakeholders on Monday.',
                     estDays: 4,
                     status: STATUS.DONE,
-                    expanded: true,
+                    expanded: false,
+                    todos: [
+                        { id: 'td_1', text: 'Review system constraints with infra lead', done: true },
+                        { id: 'td_2', text: 'Publish architecture diagram to wiki', done: true }
+                    ],
                     subtasks: [
-                        { id: 'sub_1_1', title: 'Database schema & API contract', notes: 'ERD finalized and shared', estDays: 2, status: STATUS.DONE },
-                        { id: 'sub_1_2', title: 'Security & auth flow review', notes: 'OAuth scopes verified', estDays: 2, status: STATUS.DONE }
+                        { id: 'sub_1_1', title: 'Database schema & API contract', notes: 'ERD finalized and shared', estDays: 2, status: STATUS.DONE, todos: [] },
+                        { id: 'sub_1_2', title: 'Security & auth flow review', notes: 'OAuth scopes verified', estDays: 2, status: STATUS.DONE, todos: [] }
                     ]
                 },
                 {
@@ -419,11 +423,25 @@
                     notes: 'Backend complete; UI integration underway.',
                     estDays: 8,
                     status: STATUS.WIP,
-                    expanded: true,
+                    expanded: false,
+                    todos: [
+                        { id: 'td_3', text: 'Verify staging environment variables', done: true },
+                        { id: 'td_4', text: 'Run end-to-end smoke test suite', done: false }
+                    ],
                     subtasks: [
-                        { id: 'sub_2_1', title: 'Backend REST endpoints', notes: 'Deployed to staging', estDays: 3.5, status: STATUS.DONE },
-                        { id: 'sub_2_2', title: 'Interactive frontend dashboard', notes: 'Working on responsive charts', estDays: 3, status: STATUS.WIP },
-                        { id: 'sub_2_3', title: 'CSV & JSON export pipeline', notes: '', estDays: 1.5, status: STATUS.YET_TO_START }
+                        { id: 'sub_2_1', title: 'Backend REST endpoints', notes: 'Deployed to staging', estDays: 3.5, status: STATUS.DONE, todos: [] },
+                        {
+                            id: 'sub_2_2',
+                            title: 'Interactive frontend dashboard',
+                            notes: 'Working on responsive charts',
+                            estDays: 3,
+                            status: STATUS.WIP,
+                            todos: [
+                                { id: 'td_sub_1', text: 'Test mobile responsiveness', done: true },
+                                { id: 'td_sub_2', text: 'Polish dark mode contrast', done: false }
+                            ]
+                        },
+                        { id: 'sub_2_3', title: 'CSV & JSON export pipeline', notes: '', estDays: 1.5, status: STATUS.YET_TO_START, todos: [] }
                     ]
                 },
                 {
@@ -433,6 +451,7 @@
                     estDays: 3,
                     status: STATUS.YET_TO_START,
                     expanded: false,
+                    todos: [],
                     subtasks: []
                 }
             ];
@@ -544,7 +563,8 @@
                 notes: '',
                 estDays: Math.max(0, parseFloat(estDays) || 0),
                 status: STATUS.YET_TO_START,
-                expanded: true,
+                expanded: false,
+                todos: [],
                 subtasks: []
             });
             render();
@@ -591,7 +611,8 @@
                 title: title.trim(),
                 notes: '',
                 estDays: Math.max(0, parseFloat(estDays) || 0),
-                status: STATUS.YET_TO_START
+                status: STATUS.YET_TO_START,
+                todos: []
             });
             task.expanded = true;
             render();
@@ -623,6 +644,102 @@
             task.subtasks = task.subtasks.filter(s => s.id !== subId);
             render();
             triggerSave();
+        }
+
+        // To-Do Checklist CRUD (for both Parent Tasks and Subtasks)
+        function getTodoTarget(taskId, subId) {
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task) return null;
+            if (subId) {
+                return Array.isArray(task.subtasks) ? task.subtasks.find(s => s.id === subId) : null;
+            }
+            return task;
+        }
+
+        function addTodoItem(taskId, subId, text) {
+            const target = getTodoTarget(taskId, subId);
+            if (!target || !text.trim()) return;
+            if (!Array.isArray(target.todos)) target.todos = [];
+            target.todos.push({
+                id: 'td_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                text: text.trim(),
+                done: false
+            });
+            if (!subId) target.expanded = true;
+            render();
+            triggerSave();
+        }
+
+        function toggleTodoItem(taskId, subId, todoId) {
+            const target = getTodoTarget(taskId, subId);
+            if (!target || !Array.isArray(target.todos)) return;
+            const item = target.todos.find(td => td.id === todoId);
+            if (!item) return;
+            item.done = !item.done;
+            render();
+            triggerSave();
+        }
+
+        function updateTodoItemText(taskId, subId, todoId, text) {
+            const target = getTodoTarget(taskId, subId);
+            if (!target || !Array.isArray(target.todos)) return;
+            const item = target.todos.find(td => td.id === todoId);
+            if (!item) return;
+            item.text = text.trim() || item.text;
+            render();
+            triggerSave();
+        }
+
+        function deleteTodoItem(taskId, subId, todoId) {
+            const target = getTodoTarget(taskId, subId);
+            if (!target || !Array.isArray(target.todos)) return;
+            target.todos = target.todos.filter(td => td.id !== todoId);
+            render();
+            triggerSave();
+        }
+
+        function renderTodoSection(taskId, subId, todos) {
+            const list = Array.isArray(todos) ? todos : [];
+            const subArg = subId ? `'${subId}'` : 'null';
+            const doneCount = list.filter(t => t.done).length;
+
+            return `
+                <div class="${subId ? 'pl-4 pt-1.5 border-t border-slate-100 dark:border-slate-800/60' : 'p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80'} space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                            <i data-lucide="check-square" class="w-3.5 h-3.5 text-indigo-500"></i>
+                            <span>Checklist ${list.length > 0 ? `(${doneCount}/${list.length})` : ''}</span>
+                        </span>
+                    </div>
+
+                    ${list.length > 0 ? `
+                        <div class="space-y-1.5">
+                            ${list.map(item => `
+                                <div class="flex items-center gap-2 group">
+                                    <input type="checkbox" ${item.done ? 'checked' : ''}
+                                        onchange="window.appActions.toggleTodoItem('${taskId}', ${subArg}, '${item.id}')"
+                                        class="w-3.5 h-3.5 rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0" />
+                                    <input type="text" value="${escapeHtml(item.text)}"
+                                        onchange="window.appActions.updateTodoItemText('${taskId}', ${subArg}, '${item.id}', this.value)"
+                                        class="flex-1 text-xs bg-transparent border-b border-transparent hover:border-slate-200 dark:hover:border-slate-800 focus:border-indigo-500 focus:outline-none py-0.5 ${item.done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-700 dark:text-slate-300'}" />
+                                    <button type="button" onclick="window.appActions.deleteTodoItem('${taskId}', ${subArg}, '${item.id}')"
+                                        class="p-1 rounded text-slate-400 hover:text-rose-500 opacity-70 group-hover:opacity-100 transition-opacity" title="Remove checklist item">
+                                        <i data-lucide="x" class="w-3 h-3"></i>
+                                    </button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : ''}
+
+                    <form onsubmit="window.appActions.handleAddTodo(event, '${taskId}', ${subArg})" class="flex items-center gap-2 pt-0.5">
+                        <input name="todoText" type="text" required placeholder="Add checklist item..."
+                            class="flex-1 px-2.5 py-1 text-xs rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-indigo-500 focus:outline-none" />
+                        <button type="submit" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/10 dark:hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 transition-colors shrink-0">
+                            + Item
+                        </button>
+                    </form>
+                </div>
+            `;
         }
 
         // ==========================================
@@ -666,9 +783,14 @@
                 const metrics = getTaskMetrics(task);
                 const meta = STATUS_META[metrics.derivedStatus] || STATUS_META[STATUS.YET_TO_START];
                 const subtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
+                const parentTodos = Array.isArray(task.todos) ? task.todos : [];
+                const parentTodosDone = parentTodos.filter(td => td.done).length;
 
                 const subtasksHtml = task.expanded ? `
-                    <div class="border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/40 px-4 sm:px-6 py-4 space-y-3 rounded-b-2xl">
+                    <div class="border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/40 px-4 sm:px-6 py-4 space-y-4 rounded-b-2xl">
+                        <!-- Parent Task To-Do Checklist -->
+                        ${renderTodoSection(task.id, null, parentTodos)}
+
                         ${subtasks.length > 0 ? `
                             <div class="space-y-2.5">
                                 ${subtasks.map(sub => {
@@ -709,6 +831,9 @@
                                                     onchange="window.appActions.updateSubtaskField('${task.id}', '${sub.id}', 'notes', this.value)"
                                                     class="w-full text-xs text-slate-600 dark:text-slate-400 placeholder:text-slate-400/70 bg-transparent border-b border-transparent hover:border-slate-200 dark:hover:border-slate-800 focus:border-indigo-500 focus:outline-none py-0.5" />
                                             </div>
+
+                                            <!-- Subtask To-Do Checklist -->
+                                            ${renderTodoSection(task.id, sub.id, sub.todos)}
                                         </div>
                                     `;
                                 }).join('')}
@@ -720,7 +845,7 @@
                             <input name="subTitle" type="text" required placeholder="Add a subtask..."
                                 class="flex-1 min-w-[180px] px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:border-indigo-500 focus:outline-none" />
                             <div class="flex items-center gap-2">
-                                <input name="subDays" type="number" step="0.25" min="0" value="0.5" required
+                                <input name="subDays" type="number" step="0.25" min="0" value="0" required
                                     class="w-20 px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:border-indigo-500 focus:outline-none" />
                                 <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 text-white transition-colors">
                                     + Subtask
@@ -736,7 +861,7 @@
                             <div class="flex flex-wrap sm:flex-nowrap items-center gap-3">
                                 <button type="button" onclick="window.appActions.toggleExpand('${task.id}')"
                                     class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                                    title="${task.expanded ? 'Collapse subtasks' : 'Expand subtasks'}">
+                                    title="${task.expanded ? 'Collapse details' : 'Expand details'}">
                                     <i data-lucide="${task.expanded ? 'chevron-down' : 'chevron-right'}" class="w-4 h-4"></i>
                                 </button>
 
@@ -744,8 +869,9 @@
                                     <input type="text" value="${escapeHtml(task.title)}"
                                         onchange="window.appActions.updateTaskField('${task.id}', 'title', this.value)"
                                         class="w-full font-semibold text-sm sm:text-base bg-transparent border-b border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:outline-none" />
-                                    <div class="flex items-center gap-2 mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                    <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-500 dark:text-slate-400">
                                         <span>${subtasks.length} subtask${subtasks.length === 1 ? '' : 's'}</span>
+                                        ${parentTodos.length > 0 ? `<span>• ${parentTodosDone}/${parentTodos.length} checklist</span>` : ''}
                                         ${metrics.hasSubtasks ? `<span class="text-indigo-500 font-medium">• Auto-summed from subtasks</span>` : ''}
                                     </div>
                                 </div>
@@ -1239,7 +1365,8 @@
                         notes: col7,
                         estDays: estDays,
                         status: status,
-                        expanded: true,
+                        expanded: false,
+                        todos: [],
                         subtasks: []
                     };
                     importedTasks.push(currentParent);
@@ -1252,7 +1379,8 @@
                             notes: '',
                             estDays: 0,
                             status: STATUS.YET_TO_START,
-                            expanded: true,
+                            expanded: false,
+                            todos: [],
                             subtasks: []
                         };
                         importedTasks.push(currentParent);
@@ -1262,7 +1390,8 @@
                         title: col1 || 'Untitled Subtask',
                         notes: col7,
                         estDays: estDays,
-                        status: status
+                        status: status,
+                        todos: []
                     });
                 }
             }
@@ -1330,11 +1459,21 @@
         function showToast(message, type = 'success') {
             const toast = document.getElementById('toastNotification');
             const msgEl = document.getElementById('toastMessage');
-            const iconEl = document.getElementById('toastIcon');
+            let iconEl = document.getElementById('toastIcon');
 
             msgEl.textContent = message;
-            iconEl.setAttribute('data-lucide', type === 'error' ? 'alert-circle' : 'check-circle');
-            iconEl.className = `w-4 h-4 ${type === 'error' ? 'text-rose-400' : 'text-emerald-400'}`;
+
+            // Lucide replaces <i id="toastIcon"> with an <svg> whose className is read-only;
+            // recreate a fresh <i> placeholder before calling lucide.createIcons().
+            if (iconEl) {
+                const freshIcon = document.createElement('i');
+                freshIcon.id = 'toastIcon';
+                freshIcon.setAttribute('data-lucide', type === 'error' ? 'alert-circle' : 'check-circle');
+                freshIcon.setAttribute('class', `w-4 h-4 ${type === 'error' ? 'text-rose-400' : 'text-emerald-400'}`);
+                iconEl.replaceWith(freshIcon);
+                iconEl = freshIcon;
+            }
+
             lucide.createIcons();
 
             toast.classList.remove('translate-y-20', 'opacity-0');
@@ -1373,6 +1512,9 @@
             updateSubtaskField,
             deleteSubtask,
             toggleExpand,
+            toggleTodoItem,
+            updateTodoItemText,
+            deleteTodoItem,
             confirmDeleteTask: (taskId) => {
                 openConfirmModal(
                     'Delete Task',
@@ -1388,7 +1530,15 @@
                 if (!titleInput.value.trim()) return;
                 addSubtask(taskId, titleInput.value, daysInput.value);
                 titleInput.value = '';
-                daysInput.value = '0.5';
+                daysInput.value = '0';
+            },
+            handleAddTodo: (event, taskId, subId) => {
+                event.preventDefault();
+                const form = event.target;
+                const input = form.elements['todoText'];
+                if (!input.value.trim()) return;
+                addTodoItem(taskId, subId, input.value);
+                input.value = '';
             }
         };
 
@@ -1400,7 +1550,7 @@
             if (!titleEl.value.trim()) return;
             addTask(titleEl.value, daysEl.value);
             titleEl.value = '';
-            daysEl.value = '1';
+            daysEl.value = '0';
         });
 
         document.getElementById('projectTitleInput').addEventListener('change', (e) => {
