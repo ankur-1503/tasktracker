@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskFlow — Project & Estimation Tracker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            900: '#0f172a',
+                            950: '#090d16',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar for sleek developer look */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.2);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.4);
+        }
+
+        /* Remove number input spinners */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+
+        /* Smooth transitions */
+        .task-card {
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen antialiased selection:bg-indigo-500/30 selection:text-indigo-200 transition-colors duration-200">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 backdrop-blur-md bg-white/80 dark:bg-slate-950/80 border-b border-slate-200 dark:border-slate-800/80">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <!-- Brand & Project Title -->
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20 shrink-0">
+                    <i data-lucide="layers" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <input id="projectTitleInput" type="text" value="Q4 Product Roadmap" 
+                            class="font-semibold text-base sm:text-lg bg-transparent border-b border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:outline-none truncate max-w-[180px] sm:max-w-xs transition-colors"
+                            title="Click to rename project" />
+                    </div>
+                    <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                        <span id="syncIndicator" class="flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                            <span>Connecting...</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Header Actions -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Export Excel (CSV) -->
+                <button id="exportExcelBtn" class="flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 transition-all" title="Download as Excel-compatible CSV file">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                    <span class="hidden sm:inline">Export Excel</span>
+                </button>
+
+                <!-- Export JSON (For Google Drive / Local Backup) -->
+                <button id="exportBtn" class="flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 transition-all" title="Download JSON backup to save in Google Drive">
+                    <i data-lucide="download" class="w-4 h-4 text-indigo-500"></i>
+                    <span class="hidden md:inline">JSON Backup</span>
+                </button>
+
+                <!-- Import JSON or Excel CSV -->
+                <label for="importFileInput" class="cursor-pointer flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 transition-all" title="Import Excel (.csv) or JSON backup">
+                    <i data-lucide="upload" class="w-4 h-4 text-emerald-500"></i>
+                    <span class="hidden md:inline">Import</span>
+                </label>
+                <input id="importFileInput" type="file" accept=".json,.csv,text/csv" class="hidden" />
+
+                <!-- Cloud Sync & Google Sign-In Button -->
+                <button id="cloudAuthBtn" class="flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/10 dark:hover:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 transition-all" title="Configure Cloud Sync & Google Sign-In">
+                    <i data-lucide="cloud" class="w-4 h-4 text-indigo-500"></i>
+                    <span id="cloudAuthBtnText" class="hidden sm:inline">Cloud Sync</span>
+                </button>
+
+                <!-- Theme Toggle -->
+                <button id="themeToggleBtn" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 transition-all" title="Toggle Dark/Light Theme">
+                    <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+                    <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+        <!-- Summary Dashboard -->
+        <section aria-label="Project Summary" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Total Days Card -->
+                <div class="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-5 shadow-sm relative overflow-hidden">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Estimate</span>
+                        <div class="p-2 rounded-lg bg-indigo-500/10 text-indigo-500">
+                            <i data-lucide="calculator" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <span id="statTotalDays" class="text-3xl font-bold font-mono tracking-tight">0</span>
+                        <span class="text-sm text-slate-500 dark:text-slate-400 font-medium">days</span>
+                    </div>
+                    <p id="statTaskCount" class="text-xs text-slate-500 dark:text-slate-400 mt-2">0 tasks across project</p>
+                </div>
+
+                <!-- Done Days Card -->
+                <div class="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-5 shadow-sm">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Done</span>
+                        <div class="p-2 rounded-lg bg-emerald-500/10 text-emerald-500">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <span id="statDoneDays" class="text-3xl font-bold font-mono tracking-tight text-emerald-600 dark:text-emerald-400">0</span>
+                        <span class="text-sm text-slate-500 dark:text-slate-400 font-medium">days</span>
+                    </div>
+                    <p id="statDonePct" class="text-xs text-slate-500 dark:text-slate-400 mt-2">0% of total effort</p>
+                </div>
+
+                <!-- WIP Days Card -->
+                <div class="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-5 shadow-sm">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">In Progress (WIP)</span>
+                        <div class="p-2 rounded-lg bg-amber-500/10 text-amber-500">
+                            <i data-lucide="clock" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <span id="statWipDays" class="text-3xl font-bold font-mono tracking-tight text-amber-600 dark:text-amber-400">0</span>
+                        <span class="text-sm text-slate-500 dark:text-slate-400 font-medium">days</span>
+                    </div>
+                    <p id="statWipPct" class="text-xs text-slate-500 dark:text-slate-400 mt-2">0% currently active</p>
+                </div>
+
+                <!-- Yet to Start Days Card -->
+                <div class="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-5 shadow-sm">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Yet to Start</span>
+                        <div class="p-2 rounded-lg bg-slate-500/10 text-slate-500 dark:text-slate-400">
+                            <i data-lucide="circle-dashed" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <span id="statTodoDays" class="text-3xl font-bold font-mono tracking-tight text-slate-700 dark:text-slate-300">0</span>
+                        <span class="text-sm text-slate-500 dark:text-slate-400 font-medium">days</span>
+                    </div>
+                    <p id="statTodoPct" class="text-xs text-slate-500 dark:text-slate-400 mt-2">0% remaining backlog</p>
+                </div>
+            </div>
+
+            <!-- Overall Progress Bar Card -->
+            <div class="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-5 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm font-semibold">Overall Completion Progress</span>
+                        <span class="text-xs px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-medium">Weighted by Est. Days</span>
+                    </div>
+                    <span id="overallProgressText" class="text-sm font-mono font-bold text-indigo-600 dark:text-indigo-400">0%</span>
+                </div>
+                <!-- Multi-segment Progress Bar -->
+                <div class="w-full h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
+                    <div id="barDone" class="bg-emerald-500 h-full transition-all duration-500" style="width: 0%" title="Done"></div>
+                    <div id="barWip" class="bg-amber-400 h-full transition-all duration-500" style="width: 0%" title="WIP"></div>
+                </div>
+                <div class="flex items-center justify-between mt-2.5 text-xs text-slate-500 dark:text-slate-400">
+                    <div class="flex items-center gap-4">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Done</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> WIP</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-300 dark:bg-slate-700"></span> Yet to Start</span>
+                    </div>
+                    <span id="userIdBadge" class="font-mono text-[11px] opacity-60 hidden sm:inline"></span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Controls & Add New Task Form -->
+        <section class="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-4 sm:p-5 shadow-sm">
+            <form id="addTaskForm" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <div class="relative flex-1">
+                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    </div>
+                    <input id="newTaskTitle" type="text" required placeholder="Add a new top-level task or milestone..." 
+                        class="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none transition-all" />
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <div class="relative w-32 shrink-0">
+                        <input id="newTaskDays" type="number" step="0.25" min="0" value="1" required
+                            class="w-full pl-3.5 pr-12 py-2.5 text-sm font-mono rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none transition-all" />
+                        <span class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-xs text-slate-400 font-medium">days</span>
+                    </div>
+
+                    <button type="submit" class="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-sm font-medium shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2 transition-all cursor-pointer">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Add Task</span>
+                    </button>
+                </div>
+            </form>
+
+            <!-- Filter & View Toolbar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800/80">
+                <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0" id="filterPills">
+                    <button type="button" data-filter="ALL" class="filter-btn active px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white transition-all">All Tasks</button>
+                    <button type="button" data-filter="YET_TO_START" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">Yet to Start</button>
+                    <button type="button" data-filter="WIP" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">WIP</button>
+                    <button type="button" data-filter="DONE" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">Done</button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button type="button" id="loadSampleBtn" class="text-xs text-slate-500 hover:text-indigo-500 dark:text-slate-400 dark:hover:text-indigo-400 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">
+                        Load Sample Plan
+                    </button>
+                    <button type="button" id="clearAllBtn" class="text-xs text-rose-500 hover:text-rose-600 px-2.5 py-1.5 rounded-lg hover:bg-rose-500/10 transition-all">
+                        Clear All
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tasks & Subtasks Tree Container -->
+        <section id="taskListContainer" class="space-y-4 pb-16">
+            <!-- Dynamically populated by JavaScript -->
+        </section>
+
+    </main>
+
+    <!-- Custom Confirmation Modal (No native confirm/alert) -->
+    <div id="customModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 rounded-xl bg-rose-500/10 text-rose-500">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <h3 id="modalTitle" class="text-lg font-semibold">Confirm Action</h3>
+            </div>
+            <p id="modalMessage" class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">Are you sure you want to proceed?</p>
+            <div class="flex items-center justify-end gap-3 pt-2">
+                <button id="modalCancelBtn" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors">Cancel</button>
+                <button id="modalConfirmBtn" class="px-4 py-2 rounded-xl text-sm font-medium bg-rose-600 hover:bg-rose-500 text-white shadow-md shadow-rose-600/20 transition-colors">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cloud Sync & Google Sign-In Modal -->
+    <div id="cloudSettingsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-500">
+                        <i data-lucide="cloud" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-semibold">Google Sign-In & Cloud Sync</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Sync your tasks across GitHub Pages, phone & laptop</p>
+                    </div>
+                </div>
+                <button id="closeCloudModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Signed-in Account Status Box -->
+            <div id="accountStatusBox" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <p id="accountStatusTitle" class="text-sm font-medium truncate">Not signed in with Google</p>
+                    <p id="accountStatusSub" class="text-xs text-slate-500 dark:text-slate-400 truncate">Connect Firebase below to enable Google Sign-In</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button id="googleSignInBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 shadow-sm flex items-center gap-2 transition-all">
+                        <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                        <span>Sign in with Google</span>
+                    </button>
+                    <button id="googleSignOutBtn" type="button" class="hidden px-3 py-2 rounded-xl text-xs font-medium bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 transition-all">
+                        Sign Out
+                    </button>
+                </div>
+            </div>
+
+            <!-- Firebase Config Paste Input -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <label for="firebaseConfigInput" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Firebase Web Config (JSON or JS snippet)</label>
+                    <button id="clearFirebaseConfigBtn" type="button" class="text-xs text-rose-500 hover:underline">Reset Config</button>
+                </div>
+                <textarea id="firebaseConfigInput" rows="5" placeholder='Paste your firebaseConfig from Firebase Console here, e.g.:
+{
+  "apiKey": "AIzaSy...",
+  "authDomain": "your-app.firebaseapp.com",
+  "projectId": "your-app",
+  "appId": "1:123456:web:abcdef"
+}' class="w-full p-3 text-xs font-mono rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-indigo-500 focus:outline-none"></textarea>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    In Firebase Console: enable <strong>Authentication → Google</strong>, add your <code>username.github.io</code> domain under <strong>Authorized domains</strong>, and create a <strong>Firestore Database</strong>.
+                </p>
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 pt-1">
+                <button id="saveFirebaseConfigBtn" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/20 transition-colors">
+                    Save & Connect Firebase
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toastNotification" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-sm font-medium shadow-xl border border-slate-700/80">
+            <i id="toastIcon" data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+            <span id="toastMessage">Saved to cloud</span>
+        </div>
+    </div>
+
+    <!-- Application Logic & Firebase Persistence -->
+    <script type="module">
+        import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        // 1. STATE & CONSTANTS
+        // ==========================================
+        const STATUS = {
+            YET_TO_START: 'YET_TO_START',
+            WIP: 'WIP',
+            DONE: 'DONE'
+        };
+
+        const STATUS_META = {
+            [STATUS.YET_TO_START]: {
+                label: 'Yet to Start',
+                badgeClass: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+                dotClass: 'bg-slate-400'
+            },
+            [STATUS.WIP]: {
+                label: 'WIP',
+                badgeClass: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30',
+                dotClass: 'bg-amber-400'
+            },
+            [STATUS.DONE]: {
+                label: 'Done',
+                badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30',
+                dotClass: 'bg-emerald-500'
+            }
+        };
+
+        const state = {
+            projectTitle: 'Q4 Product Roadmap',
+            tasks: [],
+            filter: 'ALL'
+        };
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let unsubscribeSnapshot = null;
+        let isRemoteUpdate = false;
+        let saveTimeout = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'taskflow-estimator-default';
+
+        function getSampleTasks() {
+            return [
+                {
+                    id: 'task_sample_1',
+                    title: 'Architecture & Technical Discovery',
+                    estDays: 4,
+                    status: STATUS.DONE,
+                    expanded: true,
+                    subtasks: [
+                        { id: 'sub_1_1', title: 'Database schema & API contract', estDays: 2, status: STATUS.DONE },
+                        { id: 'sub_1_2', title: 'Security & auth flow review', estDays: 2, status: STATUS.DONE }
+                    ]
+                },
+                {
+                    id: 'task_sample_2',
+                    title: 'Core Feature Implementation',
+                    estDays: 8,
+                    status: STATUS.WIP,
+                    expanded: true,
+                    subtasks: [
+                        { id: 'sub_2_1', title: 'Backend REST endpoints', estDays: 3.5, status: STATUS.DONE },
+                        { id: 'sub_2_2', title: 'Interactive frontend dashboard', estDays: 3, status: STATUS.WIP },
+                        { id: 'sub_2_3', title: 'CSV & JSON export pipeline', estDays: 1.5, status: STATUS.YET_TO_START }
+                    ]
+                },
+                {
+                    id: 'task_sample_3',
+                    title: 'QA Testing & Production Rollout',
+                    estDays: 3,
+                    status: STATUS.YET_TO_START,
+                    expanded: false,
+                    subtasks: []
+                }
+            ];
+        }
+
+        // ==========================================
+        // 5. PERSISTENCE (LOCALSTORAGE + FIREBASE + GOOGLE SIGN-IN)
+        // ==========================================
+        const LOCAL_STORAGE_KEY = 'taskflow_estimator_data_v1';
+        const CUSTOM_FB_CONFIG_KEY = 'taskflow_custom_firebase_config_v1';
+        let activeFirebaseApp = null;
+
+        function saveToLocalStorage() {
+            try {
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({
+                    projectTitle: state.projectTitle,
+                    tasks: state.tasks,
+                    updatedAt: new Date().toISOString()
+                }));
+            } catch (e) {
+                console.warn('localStorage save failed:', e);
+            }
+        }
+
+        function loadFromLocalStorage() {
+            try {
+                const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (!raw) return false;
+                const parsed = JSON.parse(raw);
+                if (parsed && Array.isArray(parsed.tasks)) {
+                    state.projectTitle = parsed.projectTitle || 'Q4 Product Roadmap';
+                    state.tasks = parsed.tasks;
+                    document.getElementById('projectTitleInput').value = state.projectTitle;
+                    return true;
+                }
+            } catch (e) {
+                console.warn('localStorage load failed:', e);
+            }
+            return false;
+        }
+
+        function parseFirebaseConfigInput(rawInput) {
+            if (!rawInput || !rawInput.trim()) return null;
+            let cleaned = rawInput.trim();
+            // Extract the {...} object if user pasted full "const firebaseConfig = { ... };" snippet
+            const firstBrace = cleaned.indexOf('{');
+            const lastBrace = cleaned.lastIndexOf('}');
+            if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+                cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+            }
+            // Quote unquoted JS object keys safely so JSON.parse works
+            const jsonLike = cleaned
+                .replace(/\/\/.*$/gm, '')
+                .replace(/(['"])?([a-zA-Z0-9_]+)(['"])?\s*:/g, '"$2":')
+                .replace(/,\s*}/g, '}');
+            const configObj = JSON.parse(jsonLike);
+            if (!configObj.apiKey || !configObj.projectId) {
+                throw new Error('Config must include apiKey and projectId');
+            }
+            return configObj;
+        }
+
+        function getEffectiveFirebaseConfig() {
+            // 1. Check user-saved custom Firebase config (for GitHub Pages / self-hosting)
+            try {
+                const savedCustom = localStorage.getItem(CUSTOM_FB_CONFIG_KEY);
+                if (savedCustom) {
+                    return { config: JSON.parse(savedCustom), isCustom: true };
+                }
+            } catch (e) {
+                console.warn('Failed reading custom firebase config:', e);
+            }
+
+            // 2. Fallback to environment-provided config
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                return { config: JSON.parse(__firebase_config), isCustom: false };
+            }
+            return { config: null, isCustom: false };
+        }
+
+        function updateAuthUI(user, isCustomConfig) {
+            const btnText = document.getElementById('cloudAuthBtnText');
+            const statusTitle = document.getElementById('accountStatusTitle');
+            const statusSub = document.getElementById('accountStatusSub');
+            const signInBtn = document.getElementById('googleSignInBtn');
+            const signOutBtn = document.getElementById('googleSignOutBtn');
+            const badge = document.getElementById('userIdBadge');
+
+            if (user && !user.isAnonymous) {
+                const displayName = user.displayName || user.email || 'Google Account';
+                if (btnText) btnText.textContent = displayName.split(' ')[0];
+                if (statusTitle) statusTitle.textContent = `Signed in as ${displayName}`;
+                if (statusSub) statusSub.textContent = user.email || `UID: ${user.uid}`;
+                if (signInBtn) signInBtn.classList.add('hidden');
+                if (signOutBtn) signOutBtn.classList.remove('hidden');
+                if (badge) badge.textContent = `Google Sync: ${user.email || user.uid}`;
+            } else if (user && user.isAnonymous) {
+                if (btnText) btnText.textContent = isCustomConfig ? 'Sign In' : 'Cloud Sync';
+                if (statusTitle) statusTitle.textContent = 'Connected (Guest Session)';
+                if (statusSub) statusSub.textContent = 'Sign in with Google to sync across all devices';
+                if (signInBtn) signInBtn.classList.remove('hidden');
+                if (signOutBtn) signOutBtn.classList.add('hidden');
+                if (badge) badge.textContent = `Cloud ID: ${user.uid}`;
+            } else {
+                if (btnText) btnText.textContent = 'Cloud Sync';
+                if (statusTitle) statusTitle.textContent = isCustomConfig ? 'Ready for Google Sign-In' : 'Not signed in with Google';
+                if (statusSub) statusSub.textContent = isCustomConfig ? 'Click "Sign in with Google" to sync your tasks' : 'Paste your Firebase config below to enable Google Sign-In';
+                if (signInBtn) signInBtn.classList.remove('hidden');
+                if (signOutBtn) signOutBtn.classList.add('hidden');
+                if (badge) badge.textContent = '';
+            }
+        }
+
+        async function initFirebase() {
+            const hasLocalData = loadFromLocalStorage();
+            if (hasLocalData) {
+                render();
+            }
+
+            const { config: firebaseConfig, isCustom } = getEffectiveFirebaseConfig();
+            const configTextarea = document.getElementById('firebaseConfigInput');
+            if (configTextarea && isCustom && firebaseConfig) {
+                configTextarea.value = JSON.stringify(firebaseConfig, null, 2);
+            }
+
+            if (!firebaseConfig) {
+                updateSyncStatus('Saved in Browser (Configure Cloud Sync for multi-device)', 'emerald');
+                updateAuthUI(null, false);
+                if (!hasLocalData) {
+                    state.tasks = getSampleTasks();
+                    saveToLocalStorage();
+                    render();
+                }
+                return;
+            }
+
+            try {
+                if (unsubscribeSnapshot) {
+                    unsubscribeSnapshot();
+                    unsubscribeSnapshot = null;
+                }
+                if (activeFirebaseApp) {
+                    await deleteApp(activeFirebaseApp);
+                    activeFirebaseApp = null;
+                }
+
+                activeFirebaseApp = initializeApp(firebaseConfig, 'taskflow-' + Date.now());
+                auth = getAuth(activeFirebaseApp);
+                db = getFirestore(activeFirebaseApp);
+
+                onAuthStateChanged(auth, (user) => {
+                    currentUser = user;
+                    updateAuthUI(user, isCustom);
+                    if (user) {
+                        setupFirestoreListener(user.uid);
+                    } else if (isCustom) {
+                        updateSyncStatus('Click "Cloud Sync" → Sign in with Google', 'amber');
+                    }
+                });
+
+                // Only auto-sign-in with custom token or anonymous when NOT using user's custom Google-auth config
+                if (!isCustom) {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                } else {
+                    updateAuthUI(auth.currentUser, true);
+                }
+
+            } catch (error) {
+                console.error('Firebase initialization error:', error);
+                updateSyncStatus('Saved in Browser (Check Firebase Config)', 'amber');
+                if (!hasLocalData && state.tasks.length === 0) {
+                    state.tasks = getSampleTasks();
+                    saveToLocalStorage();
+                    render();
+                }
+            }
+        }
+
+        async function handleGoogleSignIn() {
+            if (!auth) {
+                showToast('Please paste and save your Firebase config first', 'error');
+                return;
+            }
+            try {
+                const provider = new GoogleAuthProvider();
+                const result = await signInWithPopup(auth, provider);
+                currentUser = result.user;
+                updateAuthUI(currentUser, true);
+                showToast(`Signed in as ${currentUser.displayName || currentUser.email}`);
+            } catch (error) {
+                console.error('Google Sign-In failed:', error);
+                showToast(error.message || 'Google Sign-In failed. Check Authorized Domains in Firebase.', 'error');
+            }
+        }
+
+        async function handleGoogleSignOut() {
+            if (!auth) return;
+            try {
+                if (unsubscribeSnapshot) {
+                    unsubscribeSnapshot();
+                    unsubscribeSnapshot = null;
+                }
+                await signOut(auth);
+                currentUser = null;
+                updateAuthUI(null, true);
+                updateSyncStatus('Signed out (Saved in Browser)', 'emerald');
+                showToast('Signed out of Google');
+            } catch (error) {
+                console.error('Sign-out failed:', error);
+            }
+        }
+
+        function setupFirestoreListener(userId) {
+            if (!db || !userId) return;
+            if (unsubscribeSnapshot) unsubscribeSnapshot();
+
+            const docRef = doc(db, 'artifacts', appId, 'users', userId, 'projects', 'active_project');
+
+            unsubscribeSnapshot = onSnapshot(docRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    isRemoteUpdate = true;
+                    state.projectTitle = data.projectTitle || 'Q4 Product Roadmap';
+                    state.tasks = Array.isArray(data.tasks) ? data.tasks : [];
+                    document.getElementById('projectTitleInput').value = state.projectTitle;
+                    saveToLocalStorage();
+                    render();
+                    isRemoteUpdate = false;
+                    updateSyncStatus('Synced with Google Cloud', 'emerald');
+                } else {
+                    if (state.tasks.length === 0) {
+                        state.tasks = getSampleTasks();
+                    }
+                    saveToLocalStorage();
+                    render();
+                    saveToCloud(true);
+                }
+            }, (error) => {
+                console.error('Firestore listener error:', error);
+                updateSyncStatus('Saved in Browser (Firestore permission check needed)', 'amber');
+            });
+        }
+
+        function triggerSave() {
+            if (isRemoteUpdate) return;
+            saveToLocalStorage();
+            updateSyncStatus('Saving...', 'amber');
+            clearTimeout(saveTimeout);
+            saveTimeout = setTimeout(() => {
+                saveToCloud(false);
+            }, 400);
+        }
+
+        async function saveToCloud(silent = false) {
+            if (!db || !currentUser) {
+                updateSyncStatus('Saved in Browser', 'emerald');
+                return;
+            }
+
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'projects', 'active_project');
+                await setDoc(docRef, {
+                    projectTitle: state.projectTitle,
+                    tasks: state.tasks,
+                    updatedAt: new Date().toISOString()
+                });
+                updateSyncStatus('Synced with Google Cloud', 'emerald');
+            } catch (error) {
+                console.error('Error saving to Firestore:', error);
+                updateSyncStatus('Saved in Browser', 'emerald');
+            }
+        }
+
+        function updateSyncStatus(text, color) {
+            const el = document.getElementById('syncIndicator');
+            if (!el) return;
+            const colorMap = {
+                emerald: 'bg-emerald-500',
+                amber: 'bg-amber-400 animate-pulse',
+                rose: 'bg-rose-500'
+            };
+            el.innerHTML = `
+                <span class="w-2 h-2 rounded-full ${colorMap[color] || 'bg-slate-400'}"></span>
+                <span>${text}</span>
+            `;
+        }
+
+        // ==========================================
+        // 7. EXPORT (EXCEL CSV & JSON BACKUP)
+        // ==========================================
+        function exportToExcelCSV() {
+            const summary = calculateProjectSummary();
+            const rows = [
+                ['Project Title', state.projectTitle],
+                ['Exported Date', new Date().toLocaleDateString()],
+                [],
+                ['Type', 'Task / Subtask Name', 'Status', 'Est. Days', 'Done Days', 'WIP Days', 'Yet to Start Days']
+            ];
+
+            state.tasks.forEach(task => {
+                const metrics = getTaskMetrics(task);
+                const statusLabel = STATUS_META[metrics.derivedStatus]?.label || metrics.derivedStatus;
+                rows.push([
+                    'Parent Task',
+                    task.title,
+                    statusLabel,
+                    metrics.totalDays,
+                    metrics.doneDays,
+                    metrics.wipDays,
+                    metrics.todoDays
+                ]);
+
+                if (Array.isArray(task.subtasks)) {
+                    task.subtasks.forEach(sub => {
+                        const subDays = parseFloat(sub.estDays) || 0;
+                        const subLabel = STATUS_META[sub.status]?.label || sub.status;
+                        rows.push([
+                            '  Subtask',
+                            sub.title,
+                            subLabel,
+                            subDays,
+                            sub.status === STATUS.DONE ? subDays : 0,
+                            sub.status === STATUS.WIP ? subDays : 0,
+                            sub.status === STATUS.YET_TO_START ? subDays : 0
+                        ]);
+                    });
+                }
+            });
+
+            rows.push([]);
+            rows.push([
+                'TOTAL SUMMARY',
+                `${summary.taskCount} Parent Tasks`,
+                `${summary.donePct}% Complete`,
+                summary.totalDays,
+                summary.doneDays,
+                summary.wipDays,
+                summary.todoDays
+            ]);
+
+            // Convert rows to properly escaped CSV string with UTF-8 BOM for Excel
+            const csvContent = '\uFEFF' + rows.map(row =>
+                row.map(cell => {
+                    const str = String(cell ?? '');
+                    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+                        return `"${str.replace(/"/g, '""')}"`;
+                    }
+                    return str;
+                }).join(',')
+            ).join('\r\n');
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const safeTitle = state.projectTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+            const dateStamp = new Date().toISOString().slice(0, 10);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${safeTitle || 'project'}-estimates-${dateStamp}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('Excel spreadsheet (.csv) downloaded');
+        }
+
+        function exportBackupJSON() {
+            const payload = {
+                app: 'TaskFlow Estimator',
+                exportedAt: new Date().toISOString(),
+                projectTitle: state.projectTitle,
+                tasks: state.tasks
+            };
+            const dataStr = JSON.stringify(payload, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+
+            const safeTitle = state.projectTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+            const dateStamp = new Date().toISOString().slice(0, 10);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${safeTitle || 'project'}-backup-${dateStamp}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('JSON Backup downloaded (ready for Google Drive)');
+        }
+
+        // Parse RFC-4180 compliant CSV text into a 2D array of rows/cells
+        function parseCSV(text) {
+            const cleanText = text.replace(/^\uFEFF/, ''); // strip UTF-8 BOM if present
+            const rows = [];
+            let currentRow = [];
+            let currentCell = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < cleanText.length; i++) {
+                const char = cleanText[i];
+                const nextChar = cleanText[i + 1];
+
+                if (inQuotes) {
+                    if (char === '"' && nextChar === '"') {
+                        currentCell += '"';
+                        i++; // skip escaped quote
+                    } else if (char === '"') {
+                        inQuotes = false;
+                    } else {
+                        currentCell += char;
+                    }
+                } else {
+                    if (char === '"') {
+                        inQuotes = true;
+                    } else if (char === ',') {
+                        currentRow.push(currentCell);
+                        currentCell = '';
+                    } else if (char === '\r' && nextChar === '\n') {
+                        currentRow.push(currentCell);
+                        rows.push(currentRow);
+                        currentRow = [];
+                        currentCell = '';
+                        i++;
+                    } else if (char === '\n' || char === '\r') {
+                        currentRow.push(currentCell);
+                        rows.push(currentRow);
+                        currentRow = [];
+                        currentCell = '';
+                    } else {
+                        currentCell += char;
+                    }
+                }
+            }
+
+            if (currentCell !== '' || currentRow.length > 0) {
+                currentRow.push(currentCell);
+                rows.push(currentRow);
+            }
+            return rows;
+        }
+
+        function mapStatusFromCSV(rawStatus) {
+            const normalized = String(rawStatus || '').trim().toLowerCase();
+            if (normalized === 'done' || normalized === 'completed') return STATUS.DONE;
+            if (normalized === 'wip' || normalized === 'in progress' || normalized === 'in progress (wip)') return STATUS.WIP;
+            return STATUS.YET_TO_START;
+        }
+
+        function parseExcelCSVToProject(csvText) {
+            const rows = parseCSV(csvText);
+            let importedTitle = state.projectTitle;
+            const importedTasks = [];
+            let currentParent = null;
+
+            for (const row of rows) {
+                if (!row || row.length === 0) continue;
+                const col0 = (row[0] || '').trim();
+                const col1 = (row[1] || '').trim();
+                const col2 = (row[2] || '').trim();
+                const col3 = parseFloat(row[3]);
+
+                if (!col0 && !col1) continue;
+
+                // Extract project title if present in header metadata
+                if (col0.toLowerCase() === 'project title' && col1) {
+                    importedTitle = col1;
+                    continue;
+                }
+
+                // Skip metadata, table headers, and total summary row
+                const lowerCol0 = col0.toLowerCase();
+                if (
+                    lowerCol0 === 'exported date' ||
+                    lowerCol0 === 'type' ||
+                    lowerCol0 === 'total summary'
+                ) {
+                    continue;
+                }
+
+                const estDays = !isNaN(col3) && col3 >= 0 ? col3 : 0;
+                const status = mapStatusFromCSV(col2);
+
+                if (lowerCol0 === 'parent task' || lowerCol0 === 'task') {
+                    currentParent = {
+                        id: 'task_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+                        title: col1 || 'Untitled Task',
+                        estDays: estDays,
+                        status: status,
+                        expanded: true,
+                        subtasks: []
+                    };
+                    importedTasks.push(currentParent);
+                } else if (lowerCol0 === 'subtask' || lowerCol0 === 'sub-task') {
+                    // If a subtask appears without a preceding parent, create a default parent
+                    if (!currentParent) {
+                        currentParent = {
+                            id: 'task_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+                            title: 'Imported Tasks',
+                            estDays: 0,
+                            status: STATUS.YET_TO_START,
+                            expanded: true,
+                            subtasks: []
+                        };
+                        importedTasks.push(currentParent);
+                    }
+                    currentParent.subtasks.push({
+                        id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+                        title: col1 || 'Untitled Subtask',
+                        estDays: estDays,
+                        status: status
+                    });
+                }
+            }
+
+            if (importedTasks.length === 0) {
+                throw new Error('No valid tasks found in CSV');
+            }
+
+            return { projectTitle: importedTitle, tasks: importedTasks };
+        }
+
+        function importBackupFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const isCSV = file.name.toLowerCase().endsWith('.csv') || file.type === 'text/csv';
+            const reader = new FileReader();
+
+            reader.onload = (e) => {
+                try {
+                    const content = e.target.result;
+                    if (isCSV) {
+                        const parsedCSV = parseExcelCSVToProject(content);
+                        state.projectTitle = parsedCSV.projectTitle;
+                        state.tasks = parsedCSV.tasks;
+                        document.getElementById('projectTitleInput').value = state.projectTitle;
+                        render();
+                        triggerSave();
+                        showToast('Excel (.csv) imported successfully');
+                    } else {
+                        const parsed = JSON.parse(content);
+                        if (!parsed || !Array.isArray(parsed.tasks)) {
+                            throw new Error('Invalid backup format');
+                        }
+                        state.projectTitle = parsed.projectTitle || 'Imported Project';
+                        state.tasks = parsed.tasks;
+                        document.getElementById('projectTitleInput').value = state.projectTitle;
+                        render();
+                        triggerSave();
+                        showToast('JSON backup restored successfully');
+                    }
+                } catch (err) {
+                    console.error('Import error:', err);
+                    showToast(isCSV ? 'Could not read Excel CSV format' : 'Invalid backup file', 'error');
+                }
+                event.target.value = ''; // reset input
+            };
+            reader.readAsText(file);
+        }
+
+        // ==========================================
+        // 8. UTILITIES, MODALS & EVENT LISTENERS
+        // ==========================================
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        let toastTimer = null;
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toastNotification');
+            const msgEl = document.getElementById('toastMessage');
+            const iconEl = document.getElementById('toastIcon');
+
+            msgEl.textContent = message;
+            iconEl.setAttribute('data-lucide', type === 'error' ? 'alert-circle' : 'check-circle');
+            iconEl.className = `w-4 h-4 ${type === 'error' ? 'text-rose-400' : 'text-emerald-400'}`;
+            lucide.createIcons();
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('customModal');
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalMessage').textContent = message;
+
+            const confirmBtn = document.getElementById('modalConfirmBtn');
+            const cancelBtn = document.getElementById('modalCancelBtn');
+
+            const close = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+
+            confirmBtn.onclick = () => {
+                close();
+                onConfirm();
+            };
+            cancelBtn.onclick = close;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // Expose handlers to inline HTML attributes
+        window.appActions = {
+            updateTaskField,
+            updateSubtaskField,
+            deleteSubtask,
+            toggleExpand,
+            confirmDeleteTask: (taskId) => {
+                openConfirmModal(
+                    'Delete Task',
+                    'Are you sure you want to delete this task and all its nested subtasks?',
+                    () => deleteTask(taskId)
+                );
+            },
+            handleAddSubtask: (event, taskId) => {
+                event.preventDefault();
+                const form = event.target;
+                const titleInput = form.elements['subTitle'];
+                const daysInput = form.elements['subDays'];
+                if (!titleInput.value.trim()) return;
+                addSubtask(taskId, titleInput.value, daysInput.value);
+                titleInput.value = '';
+                daysInput.value = '0.5';
+            }
+        };
+
+        // DOM Event Bindings
+        document.getElementById('addTaskForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const titleEl = document.getElementById('newTaskTitle');
+            const daysEl = document.getElementById('newTaskDays');
+            if (!titleEl.value.trim()) return;
+            addTask(titleEl.value, daysEl.value);
+            titleEl.value = '';
+            daysEl.value = '1';
+        });
+
+        document.getElementById('projectTitleInput').addEventListener('change', (e) => {
+            state.projectTitle = e.target.value.trim() || 'Untitled Project';
+            e.target.value = state.projectTitle;
+            triggerSave();
+        });
+
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.filter-btn').forEach(b => {
+                    b.classList.remove('bg-indigo-600', 'text-white');
+                    b.classList.add('text-slate-600', 'dark:text-slate-400', 'hover:bg-slate-100', 'dark:hover:bg-slate-800');
+                });
+                btn.classList.add('bg-indigo-600', 'text-white');
+                btn.classList.remove('text-slate-600', 'dark:text-slate-400', 'hover:bg-slate-100', 'dark:hover:bg-slate-800');
+
+                state.filter = btn.dataset.filter;
+                render();
+            });
+        });
+
+        document.getElementById('themeToggleBtn').addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+        });
+
+        document.getElementById('exportExcelBtn').addEventListener('click', exportToExcelCSV);
+        document.getElementById('exportBtn').addEventListener('click', exportBackupJSON);
+        document.getElementById('importFileInput').addEventListener('change', importBackupFile);
+
+        document.getElementById('loadSampleBtn').addEventListener('click', () => {
+            openConfirmModal(
+                'Load Sample Roadmap',
+                'This will replace your current tasks with a sample project roadmap. Continue?',
+                () => {
+                    state.tasks = getSampleTasks();
+                    render();
+                    triggerSave();
+                    showToast('Sample roadmap loaded');
+                }
+            );
+        });
+
+        document.getElementById('clearAllBtn').addEventListener('click', () => {
+            openConfirmModal(
+                'Clear All Tasks',
+                'Are you sure you want to remove all tasks from this project? This cannot be undone.',
+                () => {
+                    state.tasks = [];
+                    render();
+                    triggerSave();
+                    showToast('All tasks cleared');
+                }
+            );
+        });
+
+        // Cloud Sync & Google Sign-In Modal Event Listeners
+        const cloudModal = document.getElementById('cloudSettingsModal');
+        document.getElementById('cloudAuthBtn').addEventListener('click', () => {
+            cloudModal.classList.remove('hidden');
+            cloudModal.classList.add('flex');
+        });
+        document.getElementById('closeCloudModalBtn').addEventListener('click', () => {
+            cloudModal.classList.add('hidden');
+            cloudModal.classList.remove('flex');
+        });
+        document.getElementById('googleSignInBtn').addEventListener('click', handleGoogleSignIn);
+        document.getElementById('googleSignOutBtn').addEventListener('click', handleGoogleSignOut);
+
+        document.getElementById('saveFirebaseConfigBtn').addEventListener('click', async () => {
+            const raw = document.getElementById('firebaseConfigInput').value;
+            try {
+                const parsedConfig = parseFirebaseConfigInput(raw);
+                if (!parsedConfig) {
+                    showToast('Please paste a valid Firebase config first', 'error');
+                    return;
+                }
+                localStorage.setItem(CUSTOM_FB_CONFIG_KEY, JSON.stringify(parsedConfig));
+                await initFirebase();
+                showToast('Firebase connected! Click "Sign in with Google"');
+            } catch (err) {
+                showToast('Invalid Firebase config format', 'error');
+            }
+        });
+
+        document.getElementById('clearFirebaseConfigBtn').addEventListener('click', async () => {
+            localStorage.removeItem(CUSTOM_FB_CONFIG_KEY);
+            document.getElementById('firebaseConfigInput').value = '';
+            await initFirebase();
+            showToast('Custom Firebase config cleared');
+        });
+
+        // Boot application
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            initFirebase();
+        });
+    </script>
+</body>
+</html>
